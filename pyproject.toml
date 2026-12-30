@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dockuri-urifront"
+version = "0.1.0"
+description = "Local URIFront registry and script-free HTML renderer"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.urls]
+Source = "https://github.com/dockuri/urifront"
+
+[tool.setuptools]
+py-modules = ["dockuri_urifront"]
+
+[tool.pytest.ini_options]
+addopts = "-p wellmanifest_governance"
+testpaths = ["test_urifront.py"]
+
+[tool.wellmanifest]
+standard = "0.20.190"
+revision = "adad41a1600bc09af252a1f341e2c02de89da37f"
+gate = "project/governance-check.sh"

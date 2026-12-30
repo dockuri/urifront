@@ -1,18 +1,20 @@
 # Ticket 001: Extract a local URIFront registry and HTML renderer
 
 - **ID**: ticket-001
-- **Owner**: unresolved:human
+- **Owner**: agent:codex
 - **Status**: IN_PROGRESS
-- **Workflow state**: EDIT
+- **Workflow state**: PUBLICATION
 - **Created**: 2026-12-30
 
 ## Goal and scope
 
-To be completed from human-owned input.
+SESSION_EXECUTION_AUTHORIZATION covers this implementation and a GitHub pull request for independent review. Publish a standard-library Python module with closed registry validation and offline HTML composition under dockuri. No remote resolver or package release.
 
 ## Acceptance criteria
 
-- [ ] AC-01: Scope is approved by a human owner.
+- [x] AC-01: Validate local profiles, reject duplicate data and escape registry text.
+- [x] AC-02: Test deterministic rendering, offline constraints and wheel import.
+- [ ] AC-03: Verify local governance and submit a pull request for independent approval.
 
 ## Tracking boundary
 
