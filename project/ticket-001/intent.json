@@ -1,7 +1,7 @@
 {
   "schema": "new-project.intent/v3",
   "ticket": "ticket-001",
-  "summary": "Extract a local URIFront registry and HTML renderer",
+  "summary": "Publish a standard-library Python module with closed registry validation and offline HTML composition under dockuri. No remote resolver or package release.",
   "workstream": "integration",
   "classification": {
     "kind": "FEATURE",
@@ -27,5 +27,104 @@
   "stacks": [],
   "dependsOn": [],
   "conflictsWith": [],
-  "integrationTicket": null
+  "integrationTicket": null,
+  "placement": {
+    "home": "dockuri",
+    "shape": "domain_pack",
+    "runtimeOwner": "dockuri",
+    "adopt": [
+      "wellmanifest/new-project",
+      "wellmanifest/worktrees"
+    ]
+  },
+  "delivery": {
+    "acceptedBaseSha": "fde2a2a06b239cac65860ec1a34736cc653740e6",
+    "targetBranch": "main",
+    "outcome": "Publish a standard-library Python module with closed registry validation and offline HTML composition under dockuri. No remote resolver or package release.",
+    "nonGoals": [
+      "External services",
+      "Package registry publication",
+      "Use of personal records"
+    ],
+    "complexity": "L",
+    "estimatedMinutes": 90,
+    "budgets": {
+      "maxImplementationFiles": 8,
+      "maxAffectedComponents": 4,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Publish a standard-library Python module with closed registry validation and offline HTML composition under dockuri. No remote resolver or package release.",
+      "components": [
+        {
+          "name": "delivery",
+          "paths": [
+            "goal.yaml",
+            "VERSION",
+            "README.md",
+            ".github/workflows/test.yml",
+            ".governance/required-checks.json"
+          ]
+        },
+        {
+          "name": "runtime",
+          "paths": [
+            "dockuri_urifront.py",
+            "pyproject.toml"
+          ]
+        },
+        {
+          "name": "verification",
+          "paths": [
+            "test_urifront.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Publish a standard-library Python module with closed registry validation and offline HTML composition under dockuri. No remote resolver or package release."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "multi-state",
+        "states": [
+          "empty",
+          "error",
+          "success"
+        ],
+        "evidence": [
+          "Validate local profiles, reject duplicate data and escape registry text.",
+          "Test deterministic rendering, offline constraints and wheel import."
+        ]
+      },
+      "rollback": "Restore the prior reviewed revision and regenerate local outputs from the original fixtures."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python -m unittest -v"
+        ],
+        "evidence": "Validate local profiles, reject duplicate data and escape registry text."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python -m build"
+        ],
+        "evidence": "Test deterministic rendering, offline constraints and wheel import."
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "./project/governance-check.sh",
+          "wellman check"
+        ],
+        "evidence": "Submit through Goal and verify independent review."
+      }
+    ]
+  }
 }
