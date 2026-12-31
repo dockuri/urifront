@@ -3,7 +3,8 @@
 import json
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import datetime
 from html import escape
 from pathlib import Path
 
@@ -164,3 +165,210 @@ main>div{{display:none}}
 {footer}
 </body></html>
 """
+
+
+# Booking offers (Booking Bridge FBB-06). The dialog records what a person chose. It does
+# not hold a slot, take a payment or contact a provider; those need their own executor.
+
+_DAYS = ("pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz.")
+_REPLIES = {
+    "1": 0, "pierwsza": 0, "2": 1, "druga": 1, "3": 2, "trzecia": 2,
+    "tak": "YES", "nie": "NO", "zmień": "CHANGE", "zmien": "CHANGE",
+    "odwołaj": "CANCEL", "odwolaj": "CANCEL",
+}  # fmt: skip
+
+
+def _aware(value) -> bool:
+    return isinstance(value, datetime) and value.utcoffset() is not None
+
+
+def _amount(minor: int) -> str:
+    return f"{minor // 100},{minor % 100:02d} zł"
+
+
+@dataclass(frozen=True)
+class Offer:
+    """One offer of a provider. Amounts are PLN minor units; None means unknown, not free."""
+
+    offer_id: str
+    provider: str
+    service: str
+    place: str
+    starts: datetime
+    ends: datetime
+    expires: datetime
+    price_minor: int | None
+    travel_minor: int | None = 0
+
+    def __post_init__(self):
+        if not isinstance(self.offer_id, str) or not re.fullmatch(
+            r"[A-Za-z0-9_-]{1,64}", self.offer_id
+        ):
+            raise ValueError("Invalid offer identifier")
+        for text in (self.provider, self.service, self.place):
+            if (
+                not isinstance(text, str)
+                or not text.strip()
+                or len(text) > 80
+                or not text.isprintable()
+            ):
+                raise ValueError("Invalid offer text")
+        if not all(map(_aware, (self.starts, self.ends, self.expires))):
+            raise ValueError("Offer times need an offset")
+        if not self.expires <= self.starts < self.ends:
+            raise ValueError("Invalid offer interval")
+        for minor in (self.price_minor, self.travel_minor):
+            if minor is not None and (type(minor) is not int or minor < 0):
+                raise ValueError("Invalid amount")
+
+    @property
+    def total_minor(self) -> int | None:
+        if self.price_minor is None or self.travel_minor is None:
+            return None
+        return self.price_minor + self.travel_minor
+
+    def available(self, now: datetime) -> bool:
+        return self.total_minor is not None and now < self.expires
+
+    def when(self) -> str:
+        def day(value):
+            return f"{_DAYS[value.weekday()]} {value:%d.%m.%Y}"
+
+        end = "" if self.starts.date() == self.ends.date() else day(self.ends) + " "
+        return f"{day(self.starts)} {self.starts:%H:%M}-{end}{self.ends:%H:%M}"
+
+    def cost(self) -> str:
+        if self.total_minor is None:
+            return "cena nieznana, nie można wybrać"
+        if not self.travel_minor:
+            return f"razem {_amount(self.total_minor)}"
+        return (
+            f"razem {_amount(self.total_minor)} (usługa {_amount(self.price_minor)}"
+            f" + dojazd {_amount(self.travel_minor)})"
+        )
+
+    def text(self) -> str:
+        return f"{self.provider}, {self.service}, {self.place}, {self.when()}, {self.cost()}"
+
+
+@dataclass(frozen=True)
+class OfferDialog:
+    """An immutable dialog about 1 to 3 offers for one request.
+
+    CHOOSING -> CONFIRMING -> CHOSEN, and from any of them CHANGING -> CHANGE_REQUESTED or
+    CANCELLING -> CANCEL_REQUESTED. The last two are requests, not completed effects. A
+    provider who alters an offer needs a new dialog, so a yes always refers to a price
+    that was shown.
+    """
+
+    request_id: str
+    offers: tuple[Offer, ...]
+    state: str = "CHOOSING"
+    chosen: int | None = None
+    confirmed_at: datetime | None = None
+    new_windows: str | None = None
+    before: str | None = None
+    notice: str = ""
+
+    def __post_init__(self):
+        object.__setattr__(self, "offers", tuple(self.offers))
+        if not isinstance(self.request_id, str) or not self.request_id.strip():
+            raise ValueError("Expected a request identifier")
+        if not 1 <= len(self.offers) <= 3 or len(
+            {offer.offer_id for offer in self.offers}
+        ) != len(self.offers):
+            raise ValueError("Expected 1 to 3 different offers")
+
+    def reply(self, text: str, now: datetime) -> "OfferDialog":
+        """Apply one typed or spoken answer. An unclear answer changes only the notice."""
+        if not _aware(now):
+            raise ValueError("The clock needs an offset")
+        same = replace(self, notice="Nie rozumiem odpowiedzi.")
+        if self.state in ("CHANGE_REQUESTED", "CANCEL_REQUESTED"):
+            return replace(self, notice="Ta rozmowa jest zakończona.")
+        word = _REPLIES.get(" ".join(text.casefold().split()).strip(" .!"))
+        if self.state == "CHANGING":
+            if word == "NO":
+                return replace(self, state=self.before, before=None, notice="")
+            if word is not None or not 1 <= len(text.strip()) <= 300:
+                return same
+            return replace(
+                self, state="CHANGE_REQUESTED", new_windows=text.strip(), notice=""
+            )
+        if self.state == "CANCELLING":
+            if word == "YES":
+                return replace(self, state="CANCEL_REQUESTED", notice="")
+            if word == "NO":
+                return replace(self, state=self.before, before=None, notice="")
+            return same
+        if word in ("CHANGE", "CANCEL"):
+            state = "CHANGING" if word == "CHANGE" else "CANCELLING"
+            return replace(self, state=state, before=self.state, notice="")
+        if self.state == "CHOOSING" and type(word) is int and word < len(self.offers):
+            if not self.offers[word].available(now):
+                return replace(self, notice="Tej oferty nie można już wybrać.")
+            return replace(self, state="CONFIRMING", chosen=word, notice="")
+        if self.state == "CONFIRMING" and word == "NO":
+            return replace(self, state="CHOOSING", chosen=None, notice="")
+        if self.state == "CONFIRMING" and word == "YES":
+            if not self.offers[self.chosen].available(now):
+                return replace(
+                    self, state="CHOOSING", chosen=None, notice="Ta oferta wygasła."
+                )
+            return replace(self, state="CHOSEN", confirmed_at=now, notice="")
+        return same
+
+    def selection(self) -> dict | None:
+        """The confirmed choice for an executor, or None. It carries no authority."""
+        if self.state != "CHOSEN":
+            return None
+        offer = self.offers[self.chosen]
+        return {
+            "request_id": self.request_id,
+            "offer_id": offer.offer_id,
+            "total_minor": offer.total_minor,
+            "currency": "PLN",
+            "confirmed_at": self.confirmed_at.isoformat(),
+            "authorises_execution": False,
+        }
+
+    def lines(self, now: datetime) -> list[str]:
+        """The current step as plain sentences for a message or for reading aloud."""
+        result = [self.notice] if self.notice else []
+        offer = None if self.chosen is None else self.offers[self.chosen]
+        if self.state == "CHOOSING":
+            for number, item in enumerate(self.offers, 1):
+                gone = "" if now < item.expires else " (oferta wygasła)"
+                result.append(f"{number}. {item.text()}{gone}")
+            numbers = [
+                str(n) for n, item in enumerate(self.offers, 1) if item.available(now)
+            ]
+            choice = f"Wybierz {' lub '.join(numbers)}. " if numbers else ""
+            result.append(f"{choice}Inny termin: ZMIEŃ. Rezygnacja: ODWOŁAJ.")
+        elif self.state == "CONFIRMING":
+            result += [f"Wybierasz: {offer.text()}.", "Potwierdzasz? TAK / NIE"]
+        elif self.state == "CHOSEN":
+            result += [
+                f"Wybrano: {offer.text()}.",
+                "To jeszcze nie jest rezerwacja. Termin musi potwierdzić usługodawca.",
+                "Inny termin: ZMIEŃ. Rezygnacja: ODWOŁAJ.",
+            ]
+        elif self.state == "CHANGING":
+            result.append("Podaj nowy dzień i godziny albo NIE, aby wrócić.")
+        elif self.state == "CANCELLING":
+            result.append("Czy na pewno odwołać? TAK / NIE")
+        elif self.state == "CHANGE_REQUESTED":
+            result.append("Przyjęto prośbę o inny termin. Przygotujemy nowe oferty.")
+        else:
+            result.append(
+                "Przyjęto prośbę o odwołanie. Potwierdzimy, gdy będzie gotowe."
+            )
+        return result
+
+    def html(self, now: datetime) -> str:
+        """An escaped fragment for `render(content=...)`. The page sends nothing itself."""
+        return (
+            '<section class="offers">'
+            + "".join(f"<p>{escape(line)}</p>" for line in self.lines(now))
+            + "</section>"
+        )
