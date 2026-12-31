@@ -1,0 +1,85 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-002",
+  "summary": "Read, choose, change and cancel booking offers",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-002/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "dockuri_urifront.py",
+    "test_urifront.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "c72e174bdf5a05715721760e1b0a0ea28d0dd1ab",
+    "targetBranch": "main",
+    "outcome": "A person can read up to three priced booking offers, choose one with a separate yes, ask for other windows or ask to cancel.",
+    "nonGoals": [
+      "Holding a slot",
+      "Payment",
+      "Sending messages",
+      "Contact with a provider",
+      "Reading dates from the new windows"
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 25,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Keep an immutable dialog in the existing standard-library module; the same sentences serve text, voice and the script-free page.",
+      "components": [
+        {
+          "name": "dockuri-urifront",
+          "paths": [
+            "dockuri_urifront.py",
+            "test_urifront.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Add Offer and OfferDialog."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "multi-state",
+        "states": [
+          "empty",
+          "error",
+          "success"
+        ],
+        "evidence": [
+          "test_urifront.py"
+        ]
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -B -W error::ResourceWarning -m unittest discover -v"
+        ],
+        "evidence": "project/ticket-002/README.md"
+      }
+    ]
+  }
+}
