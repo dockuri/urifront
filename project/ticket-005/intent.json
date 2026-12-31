@@ -1,0 +1,87 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-005",
+  "summary": "Declare URIFront proprietary distribution metadata (PLF-44495)",
+  "workstream": "integration",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-005/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "pyproject.toml"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "8456e0c0dea2bcdfe87d182861b11efec3e52ef8",
+    "targetBranch": "main",
+    "outcome": "Include the owner-selected proprietary URIFront license from PR #8 in Python distributions with an explicit license expression.",
+    "nonGoals": [
+      "Change the module, version or runtime dependencies",
+      "Publish a package or change repository visibility"
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 14,
+    "budgets": {
+      "maxImplementationFiles": 1,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Use PEP 639 in pyproject.toml and require setuptools 77.0.3 or newer to emit the expression and package the root LICENSE.",
+      "components": [
+        {
+          "name": "urifront-packaging",
+          "paths": [
+            "pyproject.toml"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the packaging change and retain the original LICENSE."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "./project/governance-check.sh"
+        ],
+        "evidence": "The package declares LicenseRef-Wellmanifest-Proprietary-Anti-Mining and the governance check passes."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python -m build --no-isolation"
+        ],
+        "evidence": "Check License-Expression and License-File in PKG-INFO and METADATA and compare packaged license bytes with LICENSE."
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "python -B -W error::ResourceWarning -m unittest discover -v",
+          "python -I -c 'import dockuri_urifront'"
+        ],
+        "evidence": "Offline tests pass and the wheel imports in an isolated environment."
+      }
+    ]
+  }
+}
